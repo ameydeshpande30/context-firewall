@@ -46,11 +46,11 @@ body {
 }
 h1, h2, h3, p, ol, dl, dd, pre { margin: 0; padding: 0; }
 h1, h2, h3 { font-weight: 600; text-wrap: balance; }
-h1 { font-size: clamp(2.5rem, 14vw, 3.75rem); line-height: 1.02; letter-spacing: -0.035em; max-width: 14ch; }
+h1 { font-size: clamp(2rem, 12.75vw, 3.75rem); line-height: 1.02; letter-spacing: -0.035em; max-width: 14ch; }
 h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; }
 h3 { font-size: 1.25rem; line-height: 1.3; }
 p { max-width: 62ch; text-wrap: pretty; }
-code, pre { font-family: var(--mono); font-size: 0.9em; }
+code, pre { font-family: var(--mono); font-size: 0.9em; font-variant-ligatures: none; }
 a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--stop); outline-offset: 3px; }
@@ -200,19 +200,23 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
   h1 { font-size: clamp(3.25rem, 5.6vw, 5rem); }
   .limits { grid-template-columns: 1fr 1fr; }
 }
+@media (min-width: 40rem) and (max-width: 59.99rem) {
+  .intro { min-height: 0; padding-block: 4rem 3rem; } /* no picture at this width, so a full screen would be mostly blank */
+}
 @media (min-width: 60rem) {
   .split { grid-template-columns: 7fr 5fr; align-items: end; }
   .split.top { grid-template-columns: 5fr 7fr; align-items: start; }
   .check { grid-template-columns: 5fr 7fr; } /* same axis as .split.top */
   .split.top pre { align-self: center; }
   .intro p { font-size: 1.125rem; line-height: 1.55; }
-  .intro { display: grid; grid-template-columns: 1.6fr 1fr; column-gap: 3rem; align-content: center; align-items: center; }
+  .intro { display: grid; grid-template-columns: 1.6fr minmax(22rem, 1fr); column-gap: 3rem; align-content: center; align-items: center; }
   .hero .split { grid-template-columns: 1fr; }
   .flow { display: block; grid-area: 1 / 2 / span 2; }
   .limits.three { grid-template-columns: repeat(3, 1fr); }
   .trace-head, .trace li { display: grid; grid-template-columns: 4fr 6fr 3fr; column-gap: 2rem; align-items: center; }
   .trace-head p { align-self: end; margin-bottom: 0.625rem; }
   .trace li { padding-top: 0; }
+  .trace li > p:first-child { padding-block: 0.875rem; }
   .track { height: 100%; min-height: 5rem; }
   .outcome { padding-block: 0.875rem; }
 }
@@ -320,7 +324,7 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
 <main id="main">
   <section class="hero wrap">
     <div class="intro">
-    <h1>Stop secrets before they reach public AI.</h1>
+    <h1>Stop secrets <br>before they <br>reach public AI.</h1>
     <div class="split">
       <div class="stack">
         <p>If someone pastes an API key or a customer record into a prompt, your app sends it straight to your AI provider. We’re building Context Firewall to sit in between. It will mask emails and phone numbers, and block prompts that contain secrets or other customer data.</p>
