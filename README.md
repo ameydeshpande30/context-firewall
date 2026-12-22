@@ -4,7 +4,7 @@ A lightweight security gateway between your application and an OpenAI-compatible
 
 Repository: [ameydeshpande30/context-firewall](https://github.com/ameydeshpande30/context-firewall)
 
-**Status: design draft. The service, commands, environment variables, and contracts below are proposed, not implemented or benchmarked.**
+**Status: design draft. Nothing below has been built or benchmarked yet. The commands, environment variables, and contracts are proposals.**
 
 Configure the real upstream LLM endpoint and a separate decision-model endpoint. Point your application at the gateway. It checks the incoming context, masks email addresses and phone numbers, blocks rejected requests, and forwards the rest. Requests with nothing to mask are forwarded without changing their JSON bodies.
 
@@ -32,7 +32,7 @@ Context Firewall
 Application <----------+ response or SSE stream
 ```
 
-The decision model is a security gate, not the model answering the application. An allowed request therefore makes two model calls: one to the decision model and one to the upstream LLM.
+The decision model only decides whether a request may continue. The upstream LLM writes the answer, so an allowed request makes two model calls.
 
 ## MVP scope
 
@@ -55,15 +55,15 @@ Not included: Responses API, multimodal inputs, response scanning, a dashboard, 
 
 ## Why Go and Ollama?
 
-**Go** keeps the proxy small: standard-library HTTP transport, streaming, cancellation, bounded concurrency, and no application framework requirement.
+Go keeps the proxy small. Its standard library covers HTTP transport, streaming, cancellation, and bounded concurrency, so the gateway needs no application framework.
 
-**Ollama** provides a local model runtime with an OpenAI-compatible API. The gateway uses that standard interface rather than embedding a model runtime or depending on Ollama-specific native calls.
+Ollama runs models locally and has an OpenAI-compatible API. The gateway uses that API, so you can replace Ollama with another compatible endpoint.
 
 Ollama is not itself a security classifier. You must select a model that can produce the required verdict, fits your CPU/memory constraints, and performs acceptably on representative security examples. No particular model has been selected or evaluated yet.
 
 ## Proposed local setup
 
-These are intended configuration examples for the future implementation. The repository currently has no runnable gateway.
+You can't run the gateway yet. These examples show how we plan to configure it.
 
 ### 1. Prepare the decision-model endpoint
 
@@ -205,7 +205,7 @@ Mock-based benchmarks prove proxy overhead only. End-to-end claims require a rea
 - Logs exclude payloads by design; process dumps, swap, external tracing, and classifier logging need separate host/runtime controls.
 - No gateway authentication is included. Bind to loopback and do not expose the port to an untrusted network.
 - If containerized, publish the port to host loopback only. A container's internal bind address and the host's published interface are different controls.
-- Pattern checks and model classification have false positives and false negatives. This is defense in depth, not a guarantee against prompt injection, data leakage, or unsafe upstream behavior.
+- Pattern checks and model classification have false positives and false negatives. Treat the gateway as one layer of defense. It can't guarantee protection against prompt injection, data leakage, or unsafe upstream behavior.
 
 ## Verification plan
 

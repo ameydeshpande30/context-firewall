@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Context Firewall: stop secrets before they reach your AI</title>
-<meta name="description" content="We’re building an open source firewall that masks emails and phone numbers, and blocks API keys and other customer data, before they reach your AI provider.">
+<meta name="description" content="We’re building an open source firewall that will mask emails and phone numbers, and block API keys and other customer data, before they reach your AI provider.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="Context Firewall: stop secrets before they reach your AI">
 <meta property="og:description" content="An open source firewall that will mask emails and phone numbers, and block API keys and other customer data, before they reach your AI provider.">
@@ -71,7 +71,7 @@ nav { display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
 /* The intro fills the first screen; the examples start below it. 4.25rem is the header. */
 .intro { display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - 4.25rem); padding-block: 1rem 1.5rem; }
 .hero .split { margin-top: var(--lead); }
-.intro .muted { text-wrap: balance; }
+.intro .status { font: 500 0.875rem/1.6 var(--mono); color: var(--muted); text-wrap: balance; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .button {
   display: inline-flex; align-items: center; gap: 0.625rem; min-height: 3rem; padding: 0.5rem 1.25rem;
@@ -294,8 +294,8 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
     <h1>Stop secrets before they reach your AI.</h1>
     <div class="split">
       <div class="stack">
-        <p>One pasted API key or customer record is all it takes. We’re building Context Firewall to sit between your app and your AI provider. It will mask emails and phone numbers, and block prompts that contain secrets or other customer data.</p>
-        <p class="muted">Hosted by us, or on your own servers. The design is public, and the code comes next.</p>
+        <p>If someone pastes an API key or a customer record into a prompt, your app sends it straight to your AI provider. We’re building Context Firewall to sit in between. It will mask emails and phone numbers, and block prompts that contain secrets or other customer data.</p>
+        <p class="status">Hosted or on-premises. Not released yet.</p>
       </div>
       <div class="actions">
         <a class="button primary" href="https://github.com/ameydeshpande30/context-firewall"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>Follow on GitHub</a>
@@ -339,7 +339,7 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
   <section class="wrap split top">
     <div class="stack">
       <h2>Connect your app by changing one URL</h2>
-      <p>Once your firewall is set up, point your app at it. There’s no code to rewrite, and your AI account key isn’t passed to the checking model.</p>
+      <p>Once your firewall is set up, point your app at it. Your AI account key still goes to your provider. The checking model never receives it.</p>
     </div>
     <pre data-play><code><del>- base_url = <span>"https://your-provider.example/v1"</span></del>
 <ins>+ base_url = <span>"https://your-firewall.example/v1"</span></ins></code></pre>
@@ -348,7 +348,7 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
   <section class="wrap" id="checks">
     <h2>Three checks before anything gets through</h2>
     <div class="checks">
-      <div class="check" data-play><h3><svg class="icon" aria-hidden="true"><use href="#i-braces"/></svg>Format</h3><p>Turns away anything it can’t fully read, such as images and attached files, so nothing goes through unread.</p></div>
+      <div class="check" data-play><h3><svg class="icon" aria-hidden="true"><use href="#i-braces"/></svg>Format</h3><p>Turns away anything it can’t fully read, such as images and attached files.</p></div>
       <div class="check" data-play><h3><svg class="icon" aria-hidden="true"><use href="#i-funnel"/></svg>Known risks</h3><p>Masks email addresses and phone numbers so the prompt can still go through. Blocks recognizable API keys, private keys, card numbers and common phrases used to trick AI into ignoring its instructions.</p></div>
       <div class="check" data-play><h3><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg>AI check</h3><p>A separate AI model reads whatever is left and looks for risks that fixed patterns can’t spot. If it can’t give a clear yes, the prompt doesn’t go through.</p></div>
     </div>
@@ -363,19 +363,19 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
   </section>
 
   <section class="wrap" id="why">
-    <h2>Easy to trust, easy to fit in</h2>
+    <h2>Privacy, compatibility and license</h2>
     <div class="limits three">
-      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg><h3>Doesn’t store your prompts</h3><p>You see that something was blocked or masked and why, not what was written. Your app and checking model keep their own logging settings.</p></div>
+      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg><h3>Doesn’t store your prompts</h3><p>The log shows that a prompt was blocked or masked and why, but not what it said. Your app and the checking model have their own logging settings, so check those too.</p></div>
       <div data-play><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><h3>Fits the provider you have</h3><p>Made for AI services that support OpenAI’s Chat Completions format, including tool calls and replies that appear as they’re written.</p></div>
-      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><h3>Open to inspection</h3><p>MIT licensed: free for business use, and your security team can read every line.</p></div>
+      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><h3>Open source</h3><p>The code will be MIT licensed. You can run it on your own servers for free, and your security team can read it.</p></div>
     </div>
   </section>
 
   <section class="wrap split top" id="faq">
-    <h2>Questions people ask first</h2>
+    <h2>Questions and answers</h2>
     <div class="faq">
-      <details><summary>Can I use it today?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Not yet. The full design is public and the code comes next. Choose “Watch” on the GitHub page to hear about the first release.</p></details>
-      <details><summary>Will it catch everything?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No filter does. Expect it to stop common leaks and to miss some unusual ones, so keep your other safeguards in place.</p></details>
+      <details><summary>Can I use it today?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Not yet. We’ve published the full design, but we haven’t written the code. Choose “Watch” on the GitHub page to hear about the first release.</p></details>
+      <details><summary>Will it catch everything?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No. It should stop common leaks, but it will miss some, so keep your other safeguards in place.</p></details>
       <details><summary>What does my AI see when something is masked?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>A placeholder such as [email] in place of the real address. Its reply will use the placeholder too, because the original isn’t put back.</p></details>
       <details><summary>Will it slow my app down?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Each prompt waits for its checks. We’re aiming for under 100 ms for 95% of requests. We haven’t measured that yet, and it will depend on the checking model and where the firewall runs.</p></details>
       <details><summary>Does it check the AI’s replies?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No. It checks what you send. Replies stream straight back to your app.</p></details>
@@ -387,7 +387,7 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
 
 <div class="closing">
   <div class="wrap">
-    <h2>Be first to know when it’s ready.</h2>
+    <h2>Hear about the first release</h2>
     <div class="actions">
       <a class="button primary" href="https://github.com/ameydeshpande30/context-firewall"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>Follow on GitHub</a>
       <a class="button" href="https://github.com/ameydeshpande30/context-firewall/blob/main/ARCHITECTURE.md">See how it works<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>

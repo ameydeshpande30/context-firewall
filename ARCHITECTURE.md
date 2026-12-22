@@ -12,7 +12,7 @@
 4. Preserve allowed request bodies, apart from masked values, and upstream response semantics, including SSE.
 5. Fail closed when inspection cannot complete.
 6. Measure a p95 added latency target below 100 ms on a defined CPU-only workload.
-7. Avoid a database, dashboard, framework, or elaborate policy platform.
+7. Avoid a database, dashboard, framework, or policy platform.
 
 ### Non-goals
 
@@ -86,7 +86,7 @@ README.md
 ARCHITECTURE.md
 ```
 
-This is a suggested footprint, not a requirement to create every file. Combine adjacent responsibilities where that remains readable. Use the standard library unless a concrete requirement cannot be satisfied reliably without a dependency.
+You don't have to create every file. Combine adjacent responsibilities where that remains readable. Use the standard library unless a concrete requirement cannot be satisfied reliably without a dependency.
 
 ## 4. Request lifecycle
 
@@ -164,7 +164,7 @@ Reject duplicate object keys before typed extraction. Otherwise different parser
 
 Null message content is allowed only in supported tool/function-call shapes, not treated generically as an empty message.
 
-The implementation must publish its accepted field matrix. A "mirror" here means compatible forwarding for that supported subset, not unrestricted provider-extension compatibility.
+The implementation must publish its accepted field matrix. The gateway forwards only that supported subset. Provider-specific extensions may be rejected.
 
 ### 5.3 Structured classifier input
 
@@ -257,7 +257,7 @@ Example compatible request shape:
 }
 ```
 
-This illustrates transport and separation of instructions from inspected data, not an evaluated production security prompt. The implementation must also set a finite generation budget and validate the selected endpoint's supported parameters. JSON output mode alone does not enforce the verdict schema.
+This example shows the request format and keeps instructions separate from inspected data. The prompt wording has not been evaluated for production use. The implementation must also set a finite generation budget and validate the selected endpoint's supported parameters. JSON output mode alone does not enforce the verdict schema.
 
 ### 6.2 Verdict contract
 
@@ -484,7 +484,7 @@ Time to the first upstream byte additionally includes upstream connection/header
 
 **Acceptance target:** p95 `T_pre_forward < 100 ms` within a declared prompt-size/concurrency envelope, using a real CPU-hosted decision model.
 
-This is aspirational until measured. A general-purpose Ollama model may exceed the target even when warm and processing a short prompt. Using Go does not remove inference cost.
+We have not measured this yet. A general-purpose Ollama model may exceed the target even when warm and processing a short prompt. Using Go does not remove inference cost.
 
 ### Measurement method
 
@@ -555,13 +555,13 @@ The gateway may need to listen on the container interface to accept host traffic
 
 The container's `127.0.0.1` is not the host Ollama service. Configure an explicit reachable classifier address appropriate to the host/network and keep it inaccessible to untrusted clients.
 
-Docker assets are optional follow-up deliverables, not required for the initial executable.
+Docker assets are optional and can follow the initial executable.
 
 ### Shared or public deployment
 
 Not safe by default. Add external authentication, TLS, request/connection rate controls, appropriate egress restrictions, and classifier isolation before exposing the service beyond a trusted local boundary.
 
-These controls are deployment prerequisites, not features silently included in this MVP.
+The MVP does not include these controls. Whoever deploys it must add them.
 
 ## 14. Decisions and tradeoffs
 
@@ -587,7 +587,7 @@ These controls are deployment prerequisites, not features silently included in t
 4. Connect fail-closed decisions to guarded upstream streaming.
 5. Complete mock-based correctness/resource tests.
 6. Select and evaluate a real Ollama model; verify complete context handling.
-7. Measure the latency envelope and publish results honestly.
+7. Measure the latency envelope and publish the results, including any missed target.
 8. Finalize runnable documentation and local usage examples.
 
 The implementation is functionally ready only when tests prove no upstream request occurs without a valid allow decision. The security-model and latency claims remain unverified until real-model evaluation is complete.
