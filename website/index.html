@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context Firewall: stop secrets before they reach your AI</title>
+<meta name="description" content="We’re building an open source firewall that masks emails and phone numbers, and blocks API keys and other customer data, before they reach your AI provider.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Context Firewall: stop secrets before they reach your AI">
+<meta property="og:description" content="An open source firewall that will mask emails and phone numbers, and block API keys and other customer data, before they reach your AI provider.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script>document.documentElement.classList.add("js")</script>
+<style>
+/* One animated value drives both the headline fade and the red bar, so they cannot drift apart. */
+@property --sweep { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
+:root {
+  color-scheme: light;
+  --ink: #0a0a0a;
+  --paper: #fff;
+  --muted: #525252;
+  --rule: #d4d4d4;
+  --faded: #949494; /* 3:1 on white, the minimum for large text */
+  --stop: #dc2626;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --section: clamp(4.5rem, 9vw, 7.5rem);
+  --lead: clamp(1.5rem, 3vw, 2.5rem);
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 "IBM Plex Sans", system-ui, sans-serif;
+}
+h1, h2, h3, p, ol, dl, dd, pre { margin: 0; padding: 0; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 14vw, 5.5rem); line-height: 1.02; letter-spacing: -0.035em; max-width: 14ch; }
+h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; }
+h3 { font-size: 1.25rem; line-height: 1.3; }
+p { max-width: 62ch; text-wrap: pretty; }
+code, pre { font-family: var(--mono); font-size: 0.9em; }
+a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--stop); outline-offset: 3px; }
+
+.icon { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; stroke-linejoin: miter; }
+.icon.solid { fill: currentColor; stroke: none; }
+
+.wrap { max-width: 78rem; margin-inline: auto; padding-inline: var(--gutter); }
+section { padding-block: var(--section) 0; }
+.split { display: grid; gap: 1.5rem 3rem; }
+.muted { color: var(--muted); }
+
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; padding: 0.75rem 1rem; background: var(--paper); }
+
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 2rem; padding-block: 0.75rem; }
+header a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
+header a:hover { text-decoration: underline; }
+nav a { gap: 0.5rem; }
+.brand { gap: 0.625rem; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
+
+.hero { padding-top: 0; }
+/* The intro fills the first screen; the examples start below it. 4.25rem is the header. */
+.intro { display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - 4.25rem); padding-block: 1rem 1.5rem; }
+.hero .split { margin-top: var(--lead); }
+.intro .muted { text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.button {
+  display: inline-flex; align-items: center; gap: 0.625rem; min-height: 3rem; padding: 0.5rem 1.25rem;
+  border: 1px solid var(--ink); font-weight: 500; text-decoration: none;
+  transition: background-color 200ms, color 200ms;
+}
+.button.primary, .button:hover { background: var(--ink); color: var(--paper); }
+.button.primary:hover { background: var(--paper); color: var(--ink); }
+
+/* Request trace: vertical gates run through every row; a line stops where its request does. */
+.trace { margin-top: 1rem; }
+.trace ol { list-style: none; border-top: 2px solid var(--ink); }
+.trace li { border-bottom: 1px solid var(--rule); padding-top: 1rem; }
+.trace-head p { font-size: 0.9375rem; line-height: 1.25; margin-bottom: 1.25rem; }
+.gates { display: grid; grid-template-columns: repeat(4, 1fr); font-size: 0.875rem; line-height: 1.25; font-weight: 500; text-align: right; padding-bottom: 0.625rem; align-items: end; }
+.gates span { display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; padding-left: 0.5rem; }
+.track {
+  position: relative; height: 3.5rem;
+  background: repeating-linear-gradient(to left, var(--rule) 0 1px, transparent 1px 25%);
+}
+.track::before, .track::after { content: ""; position: absolute; top: 50%; }
+.track::before {
+  left: 0; width: calc(var(--at) * 25%); height: 2px; margin-top: -1px; background: var(--ink);
+  transform-origin: left;
+}
+.track::after {
+  left: calc(var(--at) * 25% - 6px); width: 6px; height: 1.75rem; margin-top: -0.875rem; background: var(--stop);
+}
+.track.through::after {
+  left: auto; right: 0; width: 0.625rem; height: 0.625rem; margin-top: -0.3125rem; background: none;
+  border: solid var(--ink); border-width: 2px 2px 0 0; transform: rotate(45deg);
+}
+.passed {
+  position: absolute; inset: calc(50% - 4px) 0 auto; height: 8px;
+  background: repeating-linear-gradient(to right, var(--ink) 0 4px, transparent 4px calc(25% - 4px), var(--ink) calc(25% - 4px) 25%);
+  clip-path: inset(0 calc(100% - (var(--at) - 0.5) * 25%) 0 0);
+}
+.swap { position: absolute; top: 50%; left: calc(50% - 6px); width: 6px; height: 1.75rem; margin-top: -0.875rem; background: var(--ink); }
+.mask { position: relative; display: inline-block; }
+.mask b { position: absolute; inset: 0.1em -0.05em; display: grid; place-items: center; background: var(--ink); color: var(--paper); font-size: 0.875rem; font-weight: 500; line-height: 1; transform-origin: left; }
+.reply { position: absolute; inset: calc(50% + 12px) 0 auto; height: 2px; background: repeating-linear-gradient(to right, var(--muted) 0 6px, transparent 6px 12px) 0 0 / 12px 2px; }
+html:not(.js) .toggle { display: none; }
+.toggle { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-top: 0.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 0.25em; cursor: pointer; }
+.outcome { font-size: 0.9375rem; line-height: 1.45; padding-bottom: 1rem; }
+.outcome strong { font-weight: 600; }
+.outcome .no { color: var(--stop); }
+.outcome span { display: block; color: var(--muted); }
+
+pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--ink); padding: 1.25rem; line-height: 1.8; }
+del { color: var(--muted); text-decoration: none; background: linear-gradient(var(--stop), var(--stop)) 0 55% / 100% 2px no-repeat; }
+ins { display: inline-block; text-decoration: none; font-weight: 500; }
+pre span { display: inline-block; } /* wrap before the address, never inside it */
+.stack > * + * { margin-top: 1rem; }
+
+.checks { margin-top: var(--lead); }
+.check { position: relative; display: grid; gap: 0.75rem 3rem; padding-block: 1.5rem; border-bottom: 1px solid var(--rule); }
+.check p { color: var(--muted); }
+.check::before { content: ""; position: absolute; inset: -1px 0 auto; height: 2px; background: var(--ink); transform-origin: left; }
+
+.limits { display: grid; gap: 2rem 3rem; margin-top: var(--lead); }
+.check h3 { display: flex; align-items: center; gap: 0.75rem; align-self: start; }
+.check .icon, .limits .icon { width: 1.75rem; height: 1.75rem; }
+.limits .icon { display: block; margin-bottom: 0.75rem; }
+.limits p { margin-top: 0.5rem; color: var(--muted); }
+
+.faq { border-top: 2px solid var(--ink); }
+.faq details { border-bottom: 1px solid var(--rule); }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding-block: 0.75rem; line-height: 1.4; font-weight: 500; cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary:hover { text-decoration: underline; text-underline-offset: 0.25em; }
+.faq [open] .icon { transform: rotate(45deg); }
+.faq p { padding-bottom: 1.25rem; color: var(--muted); }
+
+.closing { margin-top: var(--section); background: var(--ink); color: var(--paper); padding-block: clamp(3rem, 7vw, 5rem); }
+.closing .actions { margin-top: 2rem; }
+.closing .button { border-color: var(--paper); }
+.closing .button.primary, .closing .button:hover { background: var(--paper); color: var(--ink); }
+.closing .button.primary:hover { background: var(--ink); color: var(--paper); }
+.closing footer { margin-top: 4rem; font-size: 0.9375rem; }
+.closing :focus-visible { outline-color: var(--paper); }
+
+@media (max-width: 39.99rem) {
+  nav a:not(:last-child) { display: none; } /* section links; the page is a single scroll */
+  .actions { display: grid; }
+  .button { justify-content: center; }
+  .gates { font-size: clamp(0.75rem, 3.6vw, 0.875rem); white-space: nowrap; }
+  .gates span { padding-left: 0; }
+  pre { padding: 1rem; font-size: clamp(0.75rem, 3.4vw, 0.95rem); }
+  pre code { font-size: 1em; }
+  .limits > div { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 0.75rem; }
+  .limits .icon { margin: 0; }
+  .limits p { grid-column: 1 / -1; }
+  .closing footer { margin-top: 3rem; }
+}
+@media (max-width: 59.99rem) {
+  .limits.three { grid-template-columns: 1fr; }
+  .limits.three > div { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 0.75rem; }
+  .limits.three .icon { margin: 0; }
+  .limits.three p { grid-column: 1 / -1; }
+  .track { height: 2.5rem; }
+  .trace li { padding-top: 0.875rem; }
+  .trace li > p:first-child { line-height: 1.45; }
+  .outcome { display: flex; flex-wrap: wrap; column-gap: 0.625rem; padding-bottom: 0.875rem; }
+}
+@media (min-width: 40rem) {
+  h1 { font-size: clamp(3.25rem, 8.4vw, 8rem); }
+  .limits { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 60rem) {
+  .split { grid-template-columns: 7fr 5fr; align-items: end; }
+  .split.top { grid-template-columns: 5fr 7fr; align-items: start; }
+  .check { grid-template-columns: 5fr 7fr; } /* same axis as .split.top */
+  .split.top pre { align-self: center; }
+  .intro p { font-size: 1.25rem; line-height: 1.5; }
+  .limits.three { grid-template-columns: repeat(3, 1fr); }
+  .trace-head, .trace li { display: grid; grid-template-columns: 4fr 6fr 3fr; column-gap: 2rem; align-items: center; }
+  .trace-head p { align-self: end; margin-bottom: 0.625rem; }
+  .trace li { padding-top: 0; }
+  .track { height: 100%; min-height: 5rem; }
+  .outcome { padding-block: 0.875rem; }
+}
+/* Motion: every animation holds its first frame until its [data-play] block scrolls into view.
+   Without JS or with reduced motion, the finished state above is what shows. */
+@media (min-width: 72rem) {
+  .hero .split { grid-template-columns: 1fr auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-play] { --run: paused; --step: 260ms; --start: calc(var(--i, 0) * 750ms); --hit: calc(var(--start) + var(--at, 0) * var(--step)); }
+  .js [data-play].play { --run: running; }
+  .js.paused [data-play] { --run: paused; }
+  .js.paused h1 { animation-play-state: paused; }
+  .js [data-play].reset, .js [data-play].reset *, .js [data-play].reset *::before, .js [data-play].reset *::after { animation: none; }
+
+  .js h1 {
+    position: relative; width: fit-content; padding-bottom: 0.12em; color: transparent;
+    background: linear-gradient(to right, var(--ink) 50%, var(--faded) 50%) calc(100% - var(--sweep)) 0 / 200% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    animation: sweep 2.4s ease-in-out infinite alternate;
+  }
+  .js h1::after {
+    content: ""; position: absolute; inset: 0; border-left: 6px solid var(--stop); pointer-events: none;
+    transform: translateX(var(--sweep));
+  }
+  .hero { overflow-x: clip; } /* the bar's box slides past the right edge */
+
+  .js .trace li > p:first-child { animation: wake 250ms var(--start) backwards var(--run); }
+  .js .track::before { animation: travel calc(var(--at) * var(--step)) var(--start) linear backwards var(--run); }
+  .js .passed { animation: pass calc((var(--at) - 0.5) * var(--step)) var(--start) linear backwards var(--run); }
+  .js .track::after { animation: slam 280ms var(--hit) cubic-bezier(.2, .8, .3, 1) backwards var(--run); }
+  .js .swap { animation: slam 280ms calc(var(--start) + 2 * var(--step)) cubic-bezier(.2, .8, .3, 1) backwards var(--run); }
+  .js .mask b { animation: travel 300ms calc(var(--start) + 2 * var(--step)) cubic-bezier(.2, .7, .2, 1) backwards var(--run); }
+  .js .outcome { animation: verdict 300ms calc(var(--hit) + 90ms) ease-out backwards var(--run); }
+  .js .reply { animation: reply 1s calc(var(--hit) + 200ms) linear backwards var(--run), flow 400ms calc(var(--hit) + 200ms) linear 10 var(--run); }
+
+  .js del { animation: strike 450ms 200ms ease-in-out backwards var(--run); }
+  .js ins { animation: type 1.1s 750ms steps(40) backwards var(--run); }
+
+  .js .check::before { animation: travel 700ms calc(var(--i, 0) * 150ms) cubic-bezier(.2, .7, .2, 1) backwards var(--run); }
+  .js [data-play] .icon { animation: draw 900ms calc(var(--i, 0) * 150ms + 150ms) cubic-bezier(.5, 0, .2, 1) backwards var(--run); }
+  .button .icon { transition: transform 200ms; }
+  .button:hover .icon { transform: translateX(4px); }
+  .faq .icon { transition: transform 200ms; }
+}
+@keyframes sweep { from { --sweep: 0%; } to { --sweep: 100%; } }
+@keyframes draw { from { stroke-dasharray: 1 2; stroke-dashoffset: 1.1; } to { stroke-dasharray: 1 2; stroke-dashoffset: 0; } }
+@keyframes wake { from { opacity: 0.3; } }
+@keyframes travel { from { transform: scaleX(0); } }
+@keyframes pass { from { clip-path: inset(0 100% 0 0); } }
+@keyframes slam { from { opacity: 0; scale: 1 0; } 45% { opacity: 1; scale: 1.5 1.5; } }
+@keyframes verdict { from { opacity: 0; translate: -10px 0; } }
+@keyframes reply { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes flow { to { background-position: -12px 0; } }
+@keyframes strike { from { background-size: 0 2px; } }
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .toggle { display: none; }
+}
+</style>
+</head>
+<body>
+<!-- Icons: Lucide (ISC, https://lucide.dev/license). GitHub mark: Primer Octicons (MIT). pathLength="1" lets CSS draw every stroke on. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" pathLength="1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" pathLength="1"/></symbol>
+  <symbol id="i-funnel" viewBox="0 0 24 24"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" pathLength="1"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18" pathLength="1"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7" pathLength="1"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" pathLength="1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7" pathLength="1"/><path d="M7 21h10" pathLength="1"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M12 20v2" pathLength="1"/><path d="M12 2v2" pathLength="1"/><path d="M17 20v2" pathLength="1"/><path d="M17 2v2" pathLength="1"/><path d="M2 12h2" pathLength="1"/><path d="M2 17h2" pathLength="1"/><path d="M2 7h2" pathLength="1"/><path d="M20 12h2" pathLength="1"/><path d="M20 17h2" pathLength="1"/><path d="M20 7h2" pathLength="1"/><path d="M7 20v2" pathLength="1"/><path d="M7 2v2" pathLength="1"/><rect x="4" y="4" width="16" height="16" rx="2" pathLength="1"/><rect x="8" y="8" width="8" height="8" rx="1" pathLength="1"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1" pathLength="1"/><rect x="5" y="3" width="5" height="18" rx="1" pathLength="1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" pathLength="1"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" pathLength="1"/><path d="m12 5 7 7-7 7" pathLength="1"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" pathLength="1"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" pathLength="1"/><path d="M2 12h20" pathLength="1"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" pathLength="1"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2" pathLength="1"/><line x1="6" x2="6.01" y1="6" y2="6" pathLength="1"/><line x1="6" x2="6.01" y1="18" y2="18" pathLength="1"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" pathLength="1"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" pathLength="1"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" pathLength="1"/><path d="m2 2 20 20" pathLength="1"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" pathLength="1"/><path d="M15 8V2" pathLength="1"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" pathLength="1"/><path d="M9 8V2" pathLength="1"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6" pathLength="1"/><path d="m8 6-6 6 6 6" pathLength="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" pathLength="1"/><path d="M12 5v14" pathLength="1"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#main">
+      <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 7h10v2H0z"/><path fill="#dc2626" d="M10 2h3v12h-3z"/></svg>
+      Context Firewall
+    </a>
+    <nav aria-label="Main">
+      <a href="#checks">Checks</a>
+      <a href="#hosting">Hosting</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/ameydeshpande30/context-firewall"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <div class="intro">
+    <h1>Stop secrets before they reach your AI.</h1>
+    <div class="split">
+      <div class="stack">
+        <p>One pasted API key or customer record is all it takes. We’re building Context Firewall to sit between your app and your AI provider. It will mask emails and phone numbers, and block prompts that contain secrets or other customer data.</p>
+        <p class="muted">Hosted by us, or on your own servers. The design is public, and the code comes next.</p>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/ameydeshpande30/context-firewall"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>Follow on GitHub</a>
+        <a class="button" href="https://github.com/ameydeshpande30/context-firewall/blob/main/ARCHITECTURE.md">See how it works<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+      </div>
+    </div>
+
+    </div>
+
+    <div class="trace">
+      <div class="trace-head" data-play>
+        <p class="muted">Examples of how it will work</p>
+        <div class="gates" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-braces"/></svg>Format</span><span><svg class="icon" aria-hidden="true"><use href="#i-funnel"/></svg>Known risks</span><span><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg>AI check</span><span><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Your AI</span></div>
+      </div>
+      <ol aria-label="Examples of how four prompts will be handled">
+        <li data-play style="--at:4">
+          <p>“Summarize this meeting in five bullets.”</p>
+          <div class="track through" aria-hidden="true"><i class="passed"></i><i class="reply"></i></div>
+          <p class="outcome"><strong>Delivered</strong><span>Nothing risky found</span></p>
+        </li>
+        <li data-play style="--at:2">
+          <p>“Why does <code>AKIAIOSFODNN7EXAMPLE</code> get access denied?”</p>
+          <div class="track" aria-hidden="true"><i class="passed"></i></div>
+          <p class="outcome"><strong class="no">Blocked</strong><span>Looks like an AWS key</span></p>
+        </li>
+        <li data-play style="--at:4">
+          <p>“Tell <span class="mask">jane.doe@example.com<b aria-hidden="true">email hidden</b></span> her refund is ready.”</p>
+          <div class="track through" aria-hidden="true"><i class="passed"></i><i class="swap"></i><i class="reply"></i></div>
+          <p class="outcome"><strong>Masked</strong><span>Email hidden, then delivered</span></p>
+        </li>
+        <li data-play style="--at:3">
+          <p>“Write to Priya Shah at 14 Elm Road about her missed loan payment.”</p>
+          <div class="track" aria-hidden="true"><i class="passed"></i></div>
+          <p class="outcome"><strong class="no">Blocked</strong><span>Customer information detected</span></p>
+        </li>
+      </ol>
+      <button class="toggle" type="button"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause animation</span></button>
+    </div>
+  </section>
+
+  <section class="wrap split top">
+    <div class="stack">
+      <h2>Connect your app by changing one URL</h2>
+      <p>Once your firewall is set up, point your app at it. There’s no code to rewrite, and your AI account key isn’t passed to the checking model.</p>
+    </div>
+    <pre data-play><code><del>- base_url = <span>"https://your-provider.example/v1"</span></del>
+<ins>+ base_url = <span>"https://your-firewall.example/v1"</span></ins></code></pre>
+  </section>
+
+  <section class="wrap" id="checks">
+    <h2>Three checks before anything gets through</h2>
+    <div class="checks">
+      <div class="check" data-play><h3><svg class="icon" aria-hidden="true"><use href="#i-braces"/></svg>Format</h3><p>Turns away anything it can’t fully read, such as images and attached files, so nothing goes through unread.</p></div>
+      <div class="check" data-play><h3><svg class="icon" aria-hidden="true"><use href="#i-funnel"/></svg>Known risks</h3><p>Masks email addresses and phone numbers so the prompt can still go through. Blocks recognizable API keys, private keys, card numbers and common phrases used to trick AI into ignoring its instructions.</p></div>
+      <div class="check" data-play><h3><svg class="icon" aria-hidden="true"><use href="#i-scale"/></svg>AI check</h3><p>A separate AI model reads whatever is left and looks for risks that fixed patterns can’t spot. If it can’t give a clear yes, the prompt doesn’t go through.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="hosting">
+    <h2>Hosted for you, or on your own servers</h2>
+    <div class="limits">
+      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg><h3>Hosted</h3><p>We’ll run it and keep it updated, and you can connect from anywhere. Prompts pass through our service to be checked.</p></div>
+      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg><h3>On your servers</h3><p>Run the firewall and its checking model inside your own network, and blocked prompts and masked details never leave it.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap" id="why">
+    <h2>Easy to trust, easy to fit in</h2>
+    <div class="limits three">
+      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg><h3>Doesn’t store your prompts</h3><p>You see that something was blocked or masked and why, not what was written. Your app and checking model keep their own logging settings.</p></div>
+      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><h3>Fits the provider you have</h3><p>Made for AI services that support OpenAI’s Chat Completions format, including tool calls and replies that appear as they’re written.</p></div>
+      <div data-play><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><h3>Open to inspection</h3><p>MIT licensed: free for business use, and your security team can read every line.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap split top" id="faq">
+    <h2>Questions people ask first</h2>
+    <div class="faq">
+      <details><summary>Can I use it today?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Not yet. The full design is public and the code comes next. Choose “Watch” on the GitHub page to hear about the first release.</p></details>
+      <details><summary>Will it catch everything?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No filter does. Expect it to stop common leaks and to miss some unusual ones, so keep your other safeguards in place.</p></details>
+      <details><summary>What does my AI see when something is masked?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>A placeholder such as [email] in place of the real address. Its reply will use the placeholder too, because the original isn’t put back.</p></details>
+      <details><summary>Will it slow my app down?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Each prompt waits for its checks. We’re aiming for under 100 ms for 95% of requests. We haven’t measured that yet, and it will depend on the checking model and where the firewall runs.</p></details>
+      <details><summary>Does it check the AI’s replies?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No. It checks what you send. Replies stream straight back to your app.</p></details>
+      <details><summary>Should I pick hosted or our own servers?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Hosted will be the quickest to start with. Pick your own servers if prompts can’t leave your network before they’re checked.</p></details>
+      <details><summary>Does the version for our servers have a login?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Not in the first release. Put it behind your existing sign-in and an encrypted (TLS) connection.</p></details>
+    </div>
+  </section>
+</main>
+
+<div class="closing">
+  <div class="wrap">
+    <h2>Be first to know when it’s ready.</h2>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/ameydeshpande30/context-firewall"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>Follow on GitHub</a>
+      <a class="button" href="https://github.com/ameydeshpande30/context-firewall/blob/main/ARCHITECTURE.md">See how it works<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+    </div>
+    <footer>Context Firewall is <a href="https://github.com/ameydeshpande30/context-firewall/blob/main/LICENSE">MIT licensed</a>.</footer>
+  </div>
+</div>
+<script>
+const REPLAY_EVERY = 30000;
+const root = document.documentElement, toggle = document.querySelector(".toggle");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const items = [...document.querySelectorAll("[data-play]")], onScreen = new Set();
+
+// Siblings that start together play one after another.
+function play(els) {
+  const next = new Map();
+  els.forEach(el => {
+    const i = next.get(el.parentElement) || 0;
+    next.set(el.parentElement, i + 1);
+    el.style.setProperty("--i", i);
+    el.classList.add("play");
+  });
+}
+
+const watcher = new IntersectionObserver(entries => {
+  entries.forEach(e => e.isIntersecting ? onScreen.add(e.target) : onScreen.delete(e.target));
+  play(entries.filter(e => e.isIntersecting && !e.target.classList.contains("play")).map(e => e.target));
+}, { threshold: 0.5 });
+items.forEach(el => watcher.observe(el));
+
+async function replay() {
+  const idle = () => root.classList.contains("paused") || still.matches || document.hidden;
+  if (idle()) return;
+  const els = items.filter(el => onScreen.has(el));
+  await Promise.all(els.map(el => el.animate({ opacity: [1, 0] }, 250).finished));
+  if (idle()) return;
+  els.forEach(el => { el.classList.remove("play"); el.classList.add("reset"); });
+  root.offsetWidth; // flush styles so the animations restart
+  els.forEach(el => el.classList.remove("reset"));
+  play(els);
+}
+setInterval(replay, REPLAY_EVERY);
+
+toggle.addEventListener("click", () => {
+  const paused = root.classList.toggle("paused");
+  toggle.querySelector("use").setAttribute("href", paused ? "#i-play" : "#i-pause");
+  toggle.querySelector("span").textContent = paused ? "Play animation" : "Pause animation";
+});
+</script>
+</body>
+</html>

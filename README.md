@@ -6,7 +6,7 @@ Repository: [ameydeshpande30/context-firewall](https://github.com/ameydeshpande3
 
 **Status: design draft. The service, commands, environment variables, and contracts below are proposed, not implemented or benchmarked.**
 
-Configure the real upstream LLM endpoint and a separate decision-model endpoint. Point your application at the gateway. It checks the incoming context, blocks rejected requests, and forwards allowed requests without changing their JSON bodies.
+Configure the real upstream LLM endpoint and a separate decision-model endpoint. Point your application at the gateway. It checks the incoming context, masks email addresses and phone numbers, blocks rejected requests, and forwards the rest. Requests with nothing to mask are forwarded without changing their JSON bodies.
 
 ## How it works
 
@@ -20,8 +20,8 @@ Context Firewall
     +-- Validate size, JSON, supported content, and allowed model
     |
     +-- Fast local rules
-    |      Secrets, common PII, known injection patterns
-    |      Match -> block immediately
+    |      Email or phone number -> replace with a placeholder, continue
+    |      Secret, card number, known injection pattern -> block immediately
     |
     +-- Configurable decision model
     |      Ollama locally, or another compatible endpoint
@@ -42,9 +42,9 @@ The decision model is a security gate, not the model answering the application. 
 | Upstream | One configured OpenAI-compatible base URL |
 | Content | Text messages and textual tool/function context |
 | Streaming | Forward upstream SSE incrementally after security checks pass |
-| Fast rules | Recognizable secrets, email/phone/card patterns, injection heuristics |
+| Fast rules | Mask email/phone patterns; block recognizable secrets, card numbers, and injection heuristics |
 | Decision model | Required, configurable URL and model; Ollama first |
-| Enforcement | Block; do not silently redact or rewrite |
+| Enforcement | Mask email addresses and phone numbers; block everything else that is flagged |
 | Classifier failure | Fail closed; do not forward |
 | Gateway authentication | None; loopback binding by default |
 | Upstream authentication | Forward the client's Authorization header only to the upstream |
@@ -135,7 +135,7 @@ Authorization: Bearer <upstream-api-key>
 }
 ```
 
-An allowed request reaches the upstream with its original body bytes. Streaming begins only after the security gate finishes.
+An allowed request with nothing masked reaches the upstream with its original body bytes. If an email address or phone number was found, only that text is replaced, for example with `[EMAIL_1]` or `[PHONE_1]`. The original value is not restored in the response, so replies may contain the placeholder. Streaming begins only after the security gate finishes.
 
 ## What is inspected?
 
@@ -150,7 +150,7 @@ The classifier request preserves roles and field boundaries. All supplied conten
 
 ## Security decisions and errors
 
-Rules run first. A rule denial stops processing immediately. Otherwise the classifier must return a complete valid allow verdict before forwarding is possible.
+Rules run first. Email addresses and phone numbers are masked and processing continues with the masked text, so the classifier and the upstream never receive the original values. A rule denial stops processing immediately. Otherwise the classifier must return a complete valid allow verdict before forwarding is possible.
 
 Example denial:
 
@@ -217,6 +217,6 @@ go test -race ./...
 go vet ./...
 ```
 
-Tests will cover rejection without upstream calls, classifier failure handling, sensitive tool context, exact request-body preservation, credential isolation, redirects, SSE chunk delivery, cancellation, and concurrency limits.
+Tests will cover rejection without upstream calls, classifier failure handling, sensitive tool context, masking of email addresses and phone numbers, exact request-body preservation when nothing is masked, credential isolation, redirects, SSE chunk delivery, cancellation, and concurrency limits.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the detailed design, trust boundaries, contracts, and acceptance criteria.

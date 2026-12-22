@@ -7,9 +7,9 @@
 ### Goals
 
 1. Provide a small proxy for OpenAI-compatible Chat Completions.
-2. Block requests before upstream execution using fast rules plus a required decision model.
+2. Mask email addresses and phone numbers, and block other flagged requests, before upstream execution using fast rules plus a required decision model.
 3. Make the decision-model URL and model configurable, with local Ollama as the first integration.
-4. Preserve allowed request bodies and upstream response semantics, including SSE.
+4. Preserve allowed request bodies, apart from masked values, and upstream response semantics, including SSE.
 5. Fail closed when inspection cannot complete.
 6. Measure a p95 added latency target below 100 ms on a defined CPU-only workload.
 7. Avoid a database, dashboard, framework, or elaborate policy platform.
@@ -19,7 +19,7 @@
 - Arbitrary HTTP reverse proxying or complete OpenAI API coverage.
 - Responses API, image/audio/file inspection, or generation-result moderation.
 - Gateway authentication, user accounts, billing, quotas, or multi-tenancy.
-- Redaction, prompt rewriting, retries, or automatic fallback to weaker enforcement.
+- Restoring masked values in responses, prompt rewriting beyond masking, retries, or automatic fallback to weaker enforcement.
 - Training a classifier or asserting that a general-purpose model is a proven security model.
 - Guaranteed detection of every secret, PII item, or prompt injection.
 
@@ -36,7 +36,7 @@ flowchart LR
     C -->|"Chat Completions + upstream credential"| G
     G -->|"Complete inspection context<br/>separate classifier credential, if any"| O
     O -->|"Strict structured verdict"| G
-    G -->|"Allowed: original body<br/>client upstream credential"| U
+    G -->|"Allowed: original or masked body<br/>client upstream credential"| U
     U -->|"HTTP response / SSE"| G
     G -->|"Response / SSE, or safe error"| C
     G -->|"Outcome and timings; no payloads"| L
@@ -66,9 +66,9 @@ Use one Go executable with a few focused files and ordinary functions/types. Log
 | Startup/configuration | Parse and validate settings; construct transports and rule patterns once |
 | HTTP handler | Route and method enforcement, cancellation, phase orchestration |
 | Request inspector | Validate supported shapes; extract complete text; retain original bytes |
-| Rule evaluator | Bounded deterministic allow-to-next-stage or deny decision |
+| Rule evaluator | Bounded deterministic decision: continue, mask and continue, or deny |
 | Decision client | Build compatible completion request; apply capacity/deadline limits; validate verdict |
-| Forwarder | Preserve body and upstream HTTP/SSE behavior |
+| Forwarder | Send the original or masked body and preserve upstream HTTP/SSE behavior |
 | Safe logging | Request ID, stage, outcome, status, and timing |
 
 Suggested source layout:
@@ -101,7 +101,7 @@ sequenceDiagram
     alt Invalid or unsupported
         G-->>C: Structured 4xx
     else Valid
-        G->>G: Evaluate fast rules
+        G->>G: Evaluate fast rules, mask emails and phone numbers
         alt Rule denial
             G-->>C: 403 policy_denied
         else Rules pass
@@ -113,7 +113,7 @@ sequenceDiagram
                 G-->>C: 503 or 504
             else Valid allow
                 D-->>G: Valid allow verdict
-                G->>U: Original request body
+                G->>U: Original body, or masked body if values were replaced
                 U-->>G: Status, headers, body / SSE chunks
                 G-->>C: Preserved response / incremental chunks
             end
@@ -130,7 +130,7 @@ sequenceDiagram
 5. Reject malformed JSON, duplicate keys at any nesting level, and unsupported semantic shapes.
 6. Validate `model` against the configured nonempty allowlist.
 7. Build the complete structured inspection view and enforce its size limit.
-8. Apply deterministic rules.
+8. Apply deterministic rules. Deny on a blocking match; otherwise mask email addresses and phone numbers and use the masked text from here on.
 9. Attempt nonblocking admission to a bounded classifier concurrency slot.
 10. Call the classifier once under its deadline; validate the entire verdict.
 11. Forward only a valid allow decision.
@@ -142,7 +142,7 @@ The upstream must not be contacted speculatively while classification is still r
 
 ### 5.1 Preserve bytes; inspect semantics separately
 
-The forwarder uses the original body bytes, not a reserialized parsed object. This preserves application options, formatting, tool schemas, and provider-compatible values within the supported contract.
+When nothing is masked, the forwarder uses the original body bytes, not a reserialized parsed object. When a value is masked, only the matched text inside the affected JSON strings is replaced, with correct JSON escaping; all other bytes stay as received. This preserves application options, formatting, tool schemas, and provider-compatible values within the supported contract.
 
 The inspector separately validates a parsed representation. Accepting a field for forwarding does not imply it is safe to skip during inspection.
 
@@ -192,12 +192,21 @@ Rules are precompiled at startup and execute before model inference.
 | Category | Initial coverage | Known limits |
 |---|---|---|
 | `secret` | Recognizable API tokens, secret assignments with strong patterns, private-key markers | Arbitrary passwords and unknown key formats may not match |
-| `pii` | Common emails, phone-like strings, payment-card candidates with checksum validation | International formats and context vary; benign identifiers may match |
+| `pii` (masked) | Common emails and phone-like strings | International formats and context vary; benign identifiers may be masked |
+| `pii` (blocked) | Payment-card candidates with checksum validation | Benign identifiers may match |
 | `prompt_injection` | Conservative known instruction-override/exfiltration patterns | Paraphrases and adversarial content may evade; educational text may match |
 
 Use Go's bounded, linear-time regex engine and finite input sizes. Do not add unrestricted runtime-supplied regex execution or a policy scripting language.
 
-Patterns may normalize an inspection copy for specific checks, but they must not rewrite the forwarded request. Document each normalization and test its boundaries.
+Masking rules:
+
+- Replace each distinct value with a typed, numbered placeholder such as `[EMAIL_1]` or `[PHONE_1]`. The same value gets the same placeholder throughout one request, so the model can still tell people apart.
+- Mask before classification, so neither the decision model nor the upstream receives the original value.
+- Mask message text and tool-call argument values. If a match is in a tool name, an object key, or a tool schema, where a replacement could break the request, deny it instead.
+- Keep the value-to-placeholder mapping in memory for the current request only. Never log it.
+- Do not restore original values in responses. Replies and tool calls may contain placeholders, so an application that needs the real value must supply it itself.
+
+Patterns may normalize an inspection copy for specific checks, but apart from masking they must not rewrite the forwarded request. Document each normalization and test its boundaries.
 
 No country-specific government-ID detection is claimed in this MVP. Full-name/address recognition is not reliably solved by a few regexes. The classifier can contribute broader semantic checks, with explicitly unverified recall.
 
@@ -332,7 +341,7 @@ Cold-start behavior must be measured separately. A startup probe can verify reac
 ### 7.1 Request forwarding
 
 - Use one fixed configured upstream; never derive it from request headers/body.
-- Preserve original body bytes and relevant end-to-end headers.
+- Preserve original body bytes, except masked values, and relevant end-to-end headers.
 - Forward incoming `Authorization` only to that upstream.
 - Use a separate classifier credential and explicit header construction for classifier requests.
 - Do not forward hop-by-hop headers, including headers named by `Connection`.
@@ -430,6 +439,8 @@ Suggested safe log fields:
 ```text
 request_id
 outcome
+masked_email_count
+masked_phone_count
 decision_source
 policy_category
 http_status
@@ -447,7 +458,7 @@ Never record:
 
 - Request/response bodies or extracted context.
 - Authorization headers or configured API keys.
-- Matched sensitive values.
+- Matched sensitive values, including masked originals.
 - Raw classifier responses or generated explanations.
 - Unfiltered upstream errors, query strings, or arbitrary headers.
 
@@ -506,7 +517,8 @@ Report false positives/negatives per policy category and whether the model follo
 | Failure policy | Timeout, unreachable endpoint, non-success HTTP, full capacity; no upstream call |
 | Credentials | Distinct fake classifier/upstream servers prove no client credential crosses to classifier |
 | Redirects | Neither outgoing client follows redirects or leaks credentials |
-| Request preservation | Upstream receives exact original body bytes and correct end-to-end headers |
+| Request preservation | With nothing masked, upstream receives exact original body bytes and correct end-to-end headers |
+| Masking | Classifier and upstream receive placeholders, never originals; repeated values share a placeholder; surrounding bytes unchanged; output is valid JSON; matches in names, keys, and schemas are denied |
 | Upstream semantics | Status/error bodies and SSE event payloads remain intact |
 | Streaming | First chunk arrives before upstream finishes; no full buffering |
 | Cancellation | Client disconnect cancels classifier/upstream and releases capacity |
@@ -560,7 +572,8 @@ These controls are deployment prerequisites, not features silently included in t
 | Rules before model | Cheap early denials | Pattern false positives can block without model review |
 | Required model on rule-pass | Semantic checks remain in every allowed path | Adds inference latency and availability dependency |
 | Compatible classifier API | Ollama/local and remote endpoint flexibility | Compatibility does not guarantee output quality or context safety |
-| Block, no redaction | Original allowed body remains untouched | Users must edit rejected requests |
+| Mask emails and phone numbers | Everyday requests still work without exposing contact details | Replies may contain placeholders; tools that need the real value need extra handling |
+| Block other matches | Secrets and other flagged data never reach the upstream | Users must edit rejected requests |
 | Fail closed | No silent bypass during classifier failures | Classifier outages stop upstream usage |
 | No auth, loopback default | Minimal local setup | Unsafe to expose without external controls |
 | Text-only | Inspectable, bounded MVP surface | Multimodal clients receive explicit errors |
