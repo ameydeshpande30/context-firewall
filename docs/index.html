@@ -40,7 +40,7 @@ body {
 }
 h1, h2, h3, p, ol, dl, dd, pre { margin: 0; padding: 0; }
 h1, h2, h3 { font-weight: 600; text-wrap: balance; }
-h1 { font-size: clamp(2.5rem, 14vw, 5.5rem); line-height: 1.02; letter-spacing: -0.035em; max-width: 14ch; }
+h1 { font-size: clamp(2.5rem, 14vw, 3.75rem); line-height: 1.02; letter-spacing: -0.035em; max-width: 14ch; }
 h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; }
 h3 { font-size: 1.25rem; line-height: 1.3; }
 p { max-width: 62ch; text-wrap: pretty; }
@@ -177,7 +177,7 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
   .outcome { display: flex; flex-wrap: wrap; column-gap: 0.625rem; padding-bottom: 0.875rem; }
 }
 @media (min-width: 40rem) {
-  h1 { font-size: clamp(3.25rem, 8.4vw, 8rem); }
+  h1 { font-size: clamp(3.25rem, 5.6vw, 5rem); }
   .limits { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 60rem) {
@@ -185,7 +185,7 @@ pre span { display: inline-block; } /* wrap before the address, never inside it 
   .split.top { grid-template-columns: 5fr 7fr; align-items: start; }
   .check { grid-template-columns: 5fr 7fr; } /* same axis as .split.top */
   .split.top pre { align-self: center; }
-  .intro p { font-size: 1.25rem; line-height: 1.5; }
+  .intro p { font-size: 1.125rem; line-height: 1.55; }
   .limits.three { grid-template-columns: repeat(3, 1fr); }
   .trace-head, .trace li { display: grid; grid-template-columns: 4fr 6fr 3fr; column-gap: 2rem; align-items: center; }
   .trace-head p { align-self: end; margin-bottom: 0.625rem; }
